@@ -1,8 +1,8 @@
-﻿.venv/
+.venv/
 __pycache__/
 *.py[cod]
 .env
-.env.example
+!.env.example
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
@@ -10,3 +10,13 @@ __pycache__/
 .idea/
 storage/
 .vscode/
+
+# Keep safe environment templates tracked
+!.env.example
+!**/.env.example
+
+# Local databases and generated artifacts
+*.sqlite
+*.sqlite3
+*.db
+coverage/
