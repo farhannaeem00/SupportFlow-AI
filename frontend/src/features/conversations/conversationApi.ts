@@ -1,5 +1,5 @@
 
-import api from "../../lib/api";
+import api, { getAllPages } from "../../lib/api";
 import type {
   Conversation,
   ConversationPriority,
@@ -11,15 +11,11 @@ import type {
 
 export const conversationApi = {
   async getConversations(): Promise<Conversation[]> {
-    const { data } = await api.get("/conversations");
-    return data;
+    return getAllPages<Conversation>("/conversations");
   },
 
   async getCustomers(): Promise<Customer[]> {
-    const { data } = await api.get("/customers", {
-      params: { skip: 0, limit: 100 },
-    });
-    return data;
+    return getAllPages<Customer>("/customers");
   },
 
   async getTeamMembers(): Promise<TeamMember[]> {
@@ -28,10 +24,7 @@ export const conversationApi = {
   },
 
   async getMessages(conversationId: string): Promise<Message[]> {
-    const { data } = await api.get(
-      `/conversations/${conversationId}/messages`,
-    );
-    return data;
+    return getAllPages<Message>(`/conversations/${conversationId}/messages`);
   },
 
   async sendMessage(conversationId: string, content: string): Promise<Message> {

@@ -7,6 +7,8 @@ import {
   LoaderCircle,
   Mail,
 } from "lucide-react";
+import { useState } from "react";
+import ConversationAI from "./ConversationAI";
 import ReplyComposer from "./ReplyComposer";
 import type {
   Conversation,
@@ -49,6 +51,8 @@ export default function ConversationDetails({
   onPriorityChange,
   onAssignmentChange,
 }: Props) {
+  const [draft, setDraft] = useState("");
+  const [draftVersion, setDraftVersion] = useState(0);
   if (!conversation) {
     return (
       <main className="conversation-details-panel conversation-no-selection">
@@ -144,7 +148,7 @@ export default function ConversationDetails({
             {teamMembers
               .filter((member) => member.is_active)
               .map((member) => (
-                <option key={member.id} value={member.id}>
+                <option key={member.id} value={member.user_id}>
                   {member.full_name} ({member.role})
                 </option>
               ))}
@@ -208,8 +212,11 @@ export default function ConversationDetails({
         )}
       </section>
 
+      <ConversationAI id={conversation.id} closed={conversation.status === "closed"} onDraft={(text) => { setDraft(text); setDraftVersion(v => v + 1); }} />
       <ReplyComposer
-        disabled={sending || conversation.status === "closed"}
+        key={conversation.id + ":" + draftVersion}
+        initialContent={draft}
+        disabled={conversation.status === "closed"}
         sending={sending}
         onSend={onSendMessage}
       />

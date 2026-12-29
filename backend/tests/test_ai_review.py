@@ -92,6 +92,12 @@ def test_approve_ai_suggestion(client, db_session):
     db_session.refresh(insight)
     assert insight.suggestion_status == "approved"
 
+    persisted = client.get(f"/api/v1/conversations/{conversation_id}/ai/insights", headers=auth)
+    assert persisted.status_code == 200
+    assert persisted.json()["suggestion_status"] == "approved"
+    assert persisted.json()["reviewed_by_id"] == user_id
+    assert persisted.json()["reviewed_at"] is not None
+
 
 def test_reject_ai_suggestion(client, db_session):
     auth, conversation_id, _, insight = create_review_setup(

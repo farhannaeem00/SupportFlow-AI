@@ -167,6 +167,7 @@ export default function WidgetPage() {
     if (publicKey) {
       void initialize()
     } else {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Missing route parameter is an initialization error.
       setError('A widget public key is required.')
       setIsLoading(false)
     }

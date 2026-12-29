@@ -30,7 +30,7 @@ export default function WidgetSettingsPage() {
   const embedCode = widgetUrl
     ? `<iframe
   src="${widgetUrl}"
-  title="${organization?.name ?? 'Customer Support'}"
+  title="Customer Support"
   width="420"
   height="680"
   style="border: 0; max-width: 100%;"
