@@ -1,6 +1,6 @@
 
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
@@ -29,16 +29,17 @@ export default function RegisterPage() {
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<RegistrationForm>()
 
-  const password = watch('password')
+  const password = useWatch({ control, name: 'password' })
 
   const onSubmit = async ({
-    confirmPassword: _confirmPassword,
+    confirmPassword,
     ...payload
   }: RegistrationForm) => {
+    if (confirmPassword !== payload.password) return
     try {
       await createAccount(payload)
       toast.success('Your workspace has been created.')

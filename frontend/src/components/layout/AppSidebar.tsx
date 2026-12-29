@@ -15,10 +15,10 @@ import {
   Webhook,
   X,
   Building2,
-  UserRound,
   Sparkles,
 } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
+import { useAuth } from '../../features/auth/AuthContext'
 
 interface AppSidebarProps {
   collapsed: boolean
@@ -65,6 +65,9 @@ export default function AppSidebar({
   onToggle,
   onClose,
 }: AppSidebarProps) {
+  const { user, organization, organizations, selectOrganization } = useAuth()
+  const role = organizations.find(item => item.id === organization?.id)?.role
+  const initials = user?.full_name.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase() || 'U'
   return (
     <>
       {mobileOpen && (
@@ -106,14 +109,16 @@ export default function AppSidebar({
         </div>
 
         <div className="sidebar-organization">
-          <div className="organization-avatar">S</div>
+          <div className="organization-avatar">{organization?.name[0]?.toUpperCase() ?? 'S'}</div>
           {!collapsed && (
             <div className="organization-copy">
-              <span className="organization-name">Your Organization</span>
-              <span className="organization-plan">Workspace</span>
+              <select aria-label="Switch organization" className="sidebar-org-select" value={organization?.id ?? ''} onChange={event => { selectOrganization(event.target.value); onClose() }}>
+                <option value="" disabled>Select workspace</option>
+                {organizations.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+              <span className="organization-plan">{role ?? 'Workspace'}</span>
             </div>
           )}
-          {!collapsed && <ChevronRight size={15} className="organization-chevron" />}
         </div>
 
         <nav className="sidebar-navigation">
@@ -123,7 +128,7 @@ export default function AppSidebar({
                 <p className="navigation-group-label">{group.label}</p>
               )}
 
-              {group.items.map((item) => {
+              {group.items.filter(item => role === "owner" || !["/audit-logs", "/webhooks", "/data-export"].includes(item.path)).map((item) => {
                 const Icon = item.icon
 
                 return (
@@ -139,9 +144,6 @@ export default function AppSidebar({
                   >
                     <Icon size={19} strokeWidth={1.8} />
                     {!collapsed && <span>{item.label}</span>}
-                    {item.label === 'Conversations' && !collapsed && (
-                      <span className="sidebar-link-count">12</span>
-                    )}
                   </NavLink>
                 )
               })}
@@ -150,27 +152,14 @@ export default function AppSidebar({
         </nav>
 
         <div className="sidebar-bottom">
-          <div className="sidebar-help">
-            <div className="help-icon">
-              <Sparkles size={17} />
-            </div>
-            {!collapsed && (
-              <div className="help-copy">
-                <strong>Need a hand?</strong>
-                <span>Explore the help center</span>
-              </div>
-            )}
-          </div>
-
           <div className="sidebar-profile">
-            <div className="profile-avatar">FN</div>
+            <div className="profile-avatar">{initials}</div>
             {!collapsed && (
               <div className="profile-copy">
-                <strong>Workspace Admin</strong>
-                <span>Administrator</span>
+                <strong>{user?.full_name ?? "Account"}</strong>
+                <span>{role ?? "Member"}</span>
               </div>
             )}
-            {!collapsed && <UserRound size={17} className="profile-menu-icon" />}
           </div>
         </div>
 

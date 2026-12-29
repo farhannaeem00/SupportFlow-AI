@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   BookOpen,
@@ -9,6 +9,8 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
+import { getAllPages } from "../../lib/api";
+import KnowledgeSearch from "./KnowledgeSearch";
 import KnowledgeBaseForm from "./KnowledgeBaseForm";
 import KnowledgeBaseList from "./KnowledgeBaseList";
 import DocumentList from "./DocumentList";
@@ -54,6 +56,7 @@ const canManage = role === "owner" || role === "admin"
 
   const [knowledgeBases, setKnowledgeBases] = useState<KnowledgeBase[]>([]);
   const [selected, setSelected] = useState<KnowledgeBase | null>(null);
+  const documentRequest = useRef(0);
   const [documents, setDocuments] = useState<KnowledgeDocument[]>([]);
 
   const [loading, setLoading] = useState(true);
@@ -70,7 +73,7 @@ const canManage = role === "owner" || role === "admin"
     setPageError("");
 
     try {
-      const items = await knowledgeBaseApi.list({ skip: 0, limit: 100 });
+      const items = await getAllPages<KnowledgeBase>("/knowledge-bases");
       setKnowledgeBases(items);
 
       setSelected((current) => {
@@ -87,35 +90,40 @@ const canManage = role === "owner" || role === "admin"
   }, []);
 
   const loadDocuments = useCallback(async (knowledgeBaseId: string) => {
+    const request = ++documentRequest.current;
     setDocumentsLoading(true);
+    setDocuments([]);
 
     try {
-      const items = await knowledgeBaseApi.listDocuments(knowledgeBaseId, {
-        skip: 0,
-        limit: 100,
-      });
-      setDocuments(items);
+      const items = await getAllPages<KnowledgeDocument>(`/knowledge-bases/${knowledgeBaseId}/documents`);
+      if (request === documentRequest.current) setDocuments(items);
     } catch (error) {
+      if (request !== documentRequest.current) return;
       setPageError(
         getErrorMessage(error, "Unable to load documents."),
       );
       setDocuments([]);
     } finally {
-      setDocumentsLoading(false);
+      if (request === documentRequest.current) setDocumentsLoading(false);
     }
   }, []);
 
   useEffect(() => {
+    // Starting a new network request resets loading and error state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadKnowledgeBases();
   }, [loadKnowledgeBases]);
 
+  const selectedId = selected?.id;
   useEffect(() => {
-    if (selected) {
-      void loadDocuments(selected.id);
+    if (selectedId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Start document request on selection.
+      void loadDocuments(selectedId);
     } else {
+      documentRequest.current++;
       setDocuments([]);
     }
-  }, [selected?.id, loadDocuments]);
+  }, [selectedId, loadDocuments]);
 
   async function handleCreateOrUpdate(
     data: KnowledgeBaseCreate | KnowledgeBaseUpdate,
@@ -441,6 +449,8 @@ const canManage = role === "owner" || role === "admin"
                   documents.
                 </p>
               )}
+
+              {selected.is_active && <KnowledgeSearch key={selected.id} id={selected.id} />}
 
               <DocumentList
                 documents={documents}

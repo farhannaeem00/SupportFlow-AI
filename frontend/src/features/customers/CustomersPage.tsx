@@ -14,7 +14,8 @@ import {
   Mail,
   Phone,
 } from "lucide-react";
-import api from "../../lib/api";
+import api, { getAllPages } from "../../lib/api";
+import { useAuth } from "../auth/AuthContext";
 import type { Customer } from "../conversations/types";
 import "./Customers.css";
 
@@ -33,6 +34,8 @@ const emptyForm: CustomerForm = {
 };
 
 export default function CustomersPage() {
+  const { organization, organizations } = useAuth();
+  const canDelete = organizations.find(o => o.id === organization?.id)?.role === "owner";
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -47,9 +50,7 @@ export default function CustomersPage() {
     setError("");
 
     try {
-      const { data } = await api.get<Customer[]>("/customers", {
-        params: { skip: 0, limit: 100 },
-      });
+      const data = await getAllPages<Customer>("/customers");
       setCustomers(data);
     } catch {
       setError("Unable to load customers. Please try again.");
@@ -59,6 +60,8 @@ export default function CustomersPage() {
   }, []);
 
   useEffect(() => {
+    // Starting a new network request resets loading and error state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadCustomers();
   }, [loadCustomers]);
 
@@ -292,7 +295,7 @@ export default function CustomersPage() {
                         >
                           <Pencil size={16} />
                         </button>
-                        <button
+                        {canDelete && <button
                           type="button"
                           title="Delete customer"
                           aria-label={`Delete ${customer.full_name}`}
@@ -300,7 +303,7 @@ export default function CustomersPage() {
                           onClick={() => void handleDelete(customer)}
                         >
                           <Trash2 size={16} />
-                        </button>
+                        </button>}
                       </div>
                     </td>
                   </tr>

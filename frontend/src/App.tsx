@@ -1,32 +1,66 @@
-
-import { useState } from 'react'
-import {
-  Navigate,
-  Route,
-  Routes,
-  useLocation,
-} from 'react-router-dom'
+import { lazy, Suspense, useState } from 'react'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 
 import AppSidebar from './components/layout/AppSidebar'
 import AppHeader from './components/layout/AppHeader'
 import ProtectedRoute from './components/auth/ProtectedRoute'
 
-import DashboardPage from './features/dashboard/DashboardPage'
 import LoginPage from './features/auth/LoginPage'
 import RegisterPage from './features/auth/RegisterPage'
 import ForgotPasswordPage from './features/auth/ForgotPasswordPage'
 import ResetPasswordPage from './features/auth/ResetPasswordPage'
 
-import ConversationsPage from './features/conversations/ConversationsPage'
-import CustomersPage from './features/customers/CustomersPage'
-
-import WidgetPage from './features/widget/WidgetPage'
-import WidgetSettingsPage from './features/widget/WidgetSettingsPage'
-import KnowledgeBasePage from './features/knowledge-base/KnowledgeBasePage'
-import TeamPage from './features/team/TeamPage'
-import AISettingsPage from './features/ai-settings/AISettingsPage'
-
+import { useAuth } from './features/auth/AuthContext'
 import './App.css'
+import './features/workspace/Workspace.css'
+
+const DashboardPage = lazy(() => import('./features/dashboard/DashboardPage'))
+const ConversationsPage = lazy(
+  () => import('./features/conversations/ConversationsPage'),
+)
+const CustomersPage = lazy(() => import('./features/customers/CustomersPage'))
+const WidgetPage = lazy(() => import('./features/widget/WidgetPage'))
+const WidgetSettingsPage = lazy(
+  () => import('./features/widget/WidgetSettingsPage'),
+)
+const KnowledgeBasePage = lazy(
+  () => import('./features/knowledge-base/KnowledgeBasePage'),
+)
+const TeamPage = lazy(() => import('./features/team/TeamPage'))
+const AISettingsPage = lazy(
+  () => import('./features/ai-settings/AISettingsPage'),
+)
+const AIInsightsPage = lazy(() =>
+  import('./features/workspace/AnalyticsPages').then((m) => ({
+    default: m.AIInsightsPage,
+  })),
+)
+const AnalyticsPage = lazy(() =>
+  import('./features/workspace/AnalyticsPages').then((m) => ({
+    default: m.AnalyticsPage,
+  })),
+)
+const OrganizationPage = lazy(() =>
+  import('./features/workspace/OperationsPages').then((m) => ({
+    default: m.OrganizationPage,
+  })),
+)
+const UsagePage = lazy(() =>
+  import('./features/workspace/OperationsPages').then((m) => ({
+    default: m.UsagePage,
+  })),
+)
+const AuditPage = lazy(() =>
+  import('./features/workspace/OperationsPages').then((m) => ({
+    default: m.AuditPage,
+  })),
+)
+const ExportPage = lazy(() =>
+  import('./features/workspace/OperationsPages').then((m) => ({
+    default: m.ExportPage,
+  })),
+)
+const WebhooksPage = lazy(() => import('./features/workspace/WebhooksPage'))
 
 const pageDetails: Record<string, { title: string; description: string }> = {
   '/dashboard': {
@@ -87,40 +121,15 @@ const pageDetails: Record<string, { title: string; description: string }> = {
   },
 }
 
-function ComingSoonPage({ title }: { title: string }) {
-  return (
-    <section className="coming-soon-page">
-      <div className="coming-soon-icon">
-        <span>✦</span>
-      </div>
-      <h2>{title}</h2>
-      <p>This workspace section is being built.</p>
-      <span className="coming-soon-label">IN DEVELOPMENT</span>
-    </section>
-  )
-}
-
 function AppLayout() {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
 
   const location = useLocation()
+  const { organization } = useAuth()
 
   const currentPage =
     pageDetails[location.pathname] ?? pageDetails['/dashboard']
-
-  const comingSoonRoutes = Object.keys(pageDetails).filter(
-    (path) =>
-      ![
-        '/dashboard',
-        '/conversations',
-        '/customers',
-        '/widget',
-        '/knowledge-base',
-        '/ai-settings',
-        '/team',
-      ].includes(path),
-  )
 
   return (
     <div className="app-shell">
@@ -139,54 +148,52 @@ function AppLayout() {
         />
 
         <main className="app-content">
-          <Routes>
-            <Route path="/dashboard" element={<DashboardPage />} />
+          <Suspense
+            fallback={
+              <div className="sf-state" role="status">
+                Loading workspace…
+              </div>
+            }
+          >
+            {!organization ? (
+              <section className="sf-panel">
+                <h2>No active workspace</h2>
+                <p>
+                  Select an organization from the sidebar, or sign in again if
+                  your membership has changed.
+                </p>
+              </section>
+            ) : (
+              <Routes>
+                <Route path="/dashboard" element={<DashboardPage />} />
 
-            <Route
-              path="/conversations"
-              element={<ConversationsPage />}
-            />
+                <Route path="/conversations" element={<ConversationsPage />} />
 
-            <Route
-              path="/customers"
-              element={<CustomersPage />}
-            />
+                <Route path="/customers" element={<CustomersPage />} />
 
-            <Route
-              path="/knowledge-base"
-              element={<KnowledgeBasePage />}
-            />
+                <Route path="/knowledge-base" element={<KnowledgeBasePage />} />
 
-            <Route
-              path="/widget"
-              element={<WidgetSettingsPage />}
-            />
+                <Route path="/widget" element={<WidgetSettingsPage />} />
 
-            <Route
-              path="/team"
-              element={<TeamPage />}
-            />
+                <Route path="/team" element={<TeamPage />} />
 
-            <Route
-              path="/ai-settings"
-              element={<AISettingsPage />}
-            />
+                <Route path="/ai-settings" element={<AISettingsPage />} />
 
-            {comingSoonRoutes.map((path) => (
-              <Route
-                key={path}
-                path={path}
-                element={
-                  <ComingSoonPage title={pageDetails[path].title} />
-                }
-              />
-            ))}
+                <Route path="/ai-insights" element={<AIInsightsPage />} />
+                <Route path="/organization" element={<OrganizationPage />} />
+                <Route path="/usage" element={<UsagePage />} />
+                <Route path="/audit-logs" element={<AuditPage />} />
+                <Route path="/webhooks" element={<WebhooksPage />} />
+                <Route path="/analytics" element={<AnalyticsPage />} />
+                <Route path="/data-export" element={<ExportPage />} />
 
-            <Route
-              path="*"
-              element={<Navigate to="/dashboard" replace />}
-            />
-          </Routes>
+                <Route
+                  path="*"
+                  element={<Navigate to="/dashboard" replace />}
+                />
+              </Routes>
+            )}
+          </Suspense>
         </main>
       </div>
     </div>
@@ -194,26 +201,31 @@ function AppLayout() {
 }
 
 export default function App() {
+  const { organization } = useAuth()
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
 
       <Route path="/register" element={<RegisterPage />} />
 
-      <Route
-        path="/forgot-password"
-        element={<ForgotPasswordPage />}
-      />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
 
-      <Route
-        path="/reset-password"
-        element={<ResetPasswordPage />}
-      />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
 
       {/* Public customer-facing widget: no dashboard login required */}
       <Route
         path="/widget/:publicKey"
-        element={<WidgetPage />}
+        element={
+          <Suspense
+            fallback={
+              <div className="sf-state" role="status">
+                Loading widget…
+              </div>
+            }
+          >
+            <WidgetPage />
+          </Suspense>
+        }
       />
 
       {/* Protected dashboard routes */}
@@ -221,7 +233,7 @@ export default function App() {
         path="/*"
         element={
           <ProtectedRoute>
-            <AppLayout />
+            <AppLayout key={organization?.id ?? 'no-organization'} />
           </ProtectedRoute>
         }
       />

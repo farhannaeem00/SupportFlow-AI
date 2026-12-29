@@ -67,6 +67,8 @@ export default function AISettingsPage() {
   }, []);
 
   useEffect(() => {
+    // Starting a new network request resets loading and error state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadSettings();
   }, [loadSettings]);
 

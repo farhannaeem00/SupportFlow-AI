@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import axios from 'axios'
+import { toast } from 'sonner'
 import api, {
   AUTH_TOKEN_KEY,
   ORGANIZATION_ID_KEY,
@@ -33,7 +34,7 @@ interface AuthContextValue {
   login: (payload: LoginPayload) => Promise<void>
   register: (payload: RegisterPayload) => Promise<void>
   logout: () => void
-  selectOrganization: (organizationId: string) => void
+  selectOrganization: (organizationId: string) => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined)
@@ -160,11 +161,31 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
         const storedOrganizations = readStoredOrganizations()
 
+        let selectedOrg = getStoredOrganization(storedOrganizations)
+        if (!selectedOrg && storedOrganizations[0]) {
+          localStorage.setItem(ORGANIZATION_ID_KEY, storedOrganizations[0].id)
+          selectedOrg = storedOrganizations[0]
+        }
+        let memberships = storedOrganizations
+        if (selectedOrg) {
+          try {
+            const { data } = await api.get<AuthOrganization>('/organizations/current')
+            selectedOrg = data
+            memberships = storedOrganizations.map(item => item.id === data.id ? data : item)
+            localStorage.setItem(ORGANIZATIONS_KEY, JSON.stringify(memberships))
+          } catch (error) {
+            if (axios.isAxiosError(error) && error.response?.status === 403) {
+              memberships = storedOrganizations.filter(item => item.id !== selectedOrg?.id)
+              localStorage.setItem(ORGANIZATIONS_KEY, JSON.stringify(memberships))
+              localStorage.removeItem(ORGANIZATION_ID_KEY)
+              selectedOrg = null
+            } else { throw error }
+          }
+        }
+        if (!active) return
         setUser(response.data)
-        setOrganizations(storedOrganizations)
-        setOrganization(
-          getStoredOrganization(storedOrganizations),
-        )
+        setOrganizations(memberships)
+        setOrganization(selectedOrg)
       } catch {
         if (!active) return
 
@@ -193,7 +214,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         )
         applySession(response.data)
       } catch (error) {
-        throw new Error(getErrorMessage(error))
+        throw new Error(getErrorMessage(error), { cause: error })
       }
     },
     [applySession],
@@ -208,7 +229,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         )
         applySession(response.data)
       } catch (error) {
-        throw new Error(getErrorMessage(error))
+        throw new Error(getErrorMessage(error), { cause: error })
       }
     },
     [applySession],
@@ -221,27 +242,28 @@ export function AuthProvider({ children }: AuthProviderProps) {
     setOrganizations([])
   }, [])
 
+  useEffect(() => {
+    window.addEventListener('supportflow:session-expired', logout)
+    return () => window.removeEventListener('supportflow:session-expired', logout)
+  }, [logout])
+
   const selectOrganization = useCallback(
-    (organizationId: string) => {
-      const selected = organizations.find(
-        (item) => item.id === organizationId,
-      )
-
-      if (!selected) {
-        throw new Error('You do not belong to this organization.')
+    async (organizationId: string) => {
+      if (!organizations.some(item => item.id === organizationId)) return
+      const token = localStorage.getItem(AUTH_TOKEN_KEY)
+      try {
+        const { data } = await api.get<AuthOrganization>('/organizations/current', {
+          headers: { 'X-Organization-ID': organizationId },
+        })
+        if (localStorage.getItem(AUTH_TOKEN_KEY) !== token) return
+        localStorage.setItem(ORGANIZATION_ID_KEY, data.id)
+        const refreshed = organizations.map(item => item.id === data.id ? data : item)
+        localStorage.setItem(ORGANIZATIONS_KEY, JSON.stringify(refreshed))
+        setOrganizations(refreshed)
+        setOrganization(data)
+      } catch (error) {
+        toast.error(getErrorMessage(error))
       }
-
-      localStorage.setItem(
-        ORGANIZATION_ID_KEY,
-        selected.id,
-      )
-
-      setOrganization({
-        id: selected.id,
-        name: selected.name,
-        slug: selected.slug,
-        public_key: selected.public_key,
-      })
     },
     [organizations],
   )
@@ -277,6 +299,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   )
 }
 
+// eslint-disable-next-line react-refresh/only-export-components -- Context hook accompanies its provider.
 export function useAuth() {
   const context = useContext(AuthContext)
 

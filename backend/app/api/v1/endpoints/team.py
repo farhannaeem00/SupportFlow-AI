@@ -35,6 +35,7 @@ def get_team_members(
     return [
         {
             "id": member.id,
+            "user_id": member.user_id,
             "full_name": member.user.full_name,
             "email": member.user.email,
             "role": member.role,

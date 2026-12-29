@@ -1,5 +1,5 @@
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import type {
   KnowledgeBase,
   KnowledgeBaseCreate,
@@ -27,13 +27,6 @@ export default function KnowledgeBaseForm({
     knowledgeBase?.is_active ?? true,
   );
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    setName(knowledgeBase?.name ?? "");
-    setDescription(knowledgeBase?.description ?? "");
-    setIsActive(knowledgeBase?.is_active ?? true);
-    setError("");
-  }, [knowledgeBase]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

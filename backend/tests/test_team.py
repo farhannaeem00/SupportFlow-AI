@@ -55,6 +55,10 @@ def test_owner_can_list_team_members(client):
     assert response.status_code == 200
     assert len(response.json()) == 1
     assert response.json()[0]["role"] == "owner"
+    current_user = client.get("/api/v1/auth/me", headers=auth_headers(owner))
+    assert current_user.status_code == 200
+    assert response.json()[0]["user_id"] == current_user.json()["id"]
+    assert response.json()[0]["id"] != response.json()[0]["user_id"]
 
 
 def test_owner_can_invite_agent(client):

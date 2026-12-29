@@ -46,6 +46,9 @@ class ConversationAIInsightResponse(BaseModel):
         default_factory=list
     )
     analyzed_at: datetime
+    suggestion_status: Literal["pending", "approved", "rejected"] = "pending"
+    reviewed_by_id: UUID | None = None
+    reviewed_at: datetime | None = None
 
     model_config = ConfigDict(from_attributes=True)
 

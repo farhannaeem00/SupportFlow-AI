@@ -1,78 +1,45 @@
-# React + TypeScript + Vite
+# SupportFlow AI frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React + TypeScript + Vite customer-support workspace. The UI uses the existing FastAPI backend, not a mock production API.
 
-Currently, two official plugins are available:
+## Run
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Requires a compatible Node.js version (Node 24 was used for the development checks).
 
-## React Compiler
-
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
-
-Note: This will impact Vite dev & build performances.
-You can also try [the experimental native React Compiler support in plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md#rust-react-compiler) by using `compiler: true` in the plugin options instead of using the Babel plugin.
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```sh
+npm ci
+cp .env.example .env
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+For Windows PowerShell, use `Copy-Item .env.example .env`. The API must be running at `VITE_API_BASE_URL`; ensure the frontend origin is allowed by backend CORS. Configure PostgreSQL, migrations, AI provider, SMTP and storage in the backend as appropriate. Never place backend credentials in the frontend environment.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Checks
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```sh
+npm run lint
+npm run build
+npx playwright install chromium
+npm run test:smoke
 ```
+
+The smoke test starts the built frontend preview on port 4175 and intercepts requests to the default local API with synthetic contract fixtures. Set `CHROMIUM_PATH` to an installed compatible Chromium executable if desired. Run the build using the default local API URL for this test. It does not replace testing against a configured FastAPI/PostgreSQL instance.
+
+## Workspace flows
+
+- Dashboard: actual monthly usage, AI statistics and recent-conversation sample (up to 100 records, explicitly labeled).
+- Conversations: full paginated retrieval, customer lookup, assignment, status, priority, messages, AI analysis, knowledge citations, review, draft insertion and activity.
+- Customers: create, edit, search and owner-only deletion.
+- Knowledge: bases, documents, processing status, retrieval test.
+- Team, AI settings and public widget: existing integrated pages.
+- AI Insights: review counts and prioritized escalation queue, linked to the inbox.
+- Organization: current context and verified workspace selection. Name/slug are read-only because there is no update API.
+- Usage: actual metrics and owner-only limit edits (blank = unlimited).
+- Audit: owner-only filters, paginated records and expandable details.
+- Webhooks: owner-only endpoint CRUD, subscriptions, enable/pause, one-time signing secret rotation, delivery filters and failed delivery retries.
+- Analytics: real AI distributions and a recent-conversation sample; no fabricated resolution rates or response-time statistics.
+- Export: owner-only JSON and CSV ZIP downloads.
+
+The two backend response additions in this change are backward compatible: `GET /team/members` now includes `user_id` alongside membership `id`, and AI insight responses expose the persisted review status/reviewer/time. No database migration is needed for these existing fields.
+
+The server remains the authorization authority. Client-side role visibility is convenience, not an authorization boundary. Use HTTPS in deployment and configure SPA fallback routing to `index.html`.

@@ -1,5 +1,5 @@
 
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import AuthLayout from './AuthLayout'
@@ -18,11 +18,11 @@ export default function ResetPasswordPage() {
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<ResetPasswordForm>()
 
-  const password = watch('password')
+  const password = useWatch({ control, name: 'password' })
 
   const onSubmit = async (data: ResetPasswordForm) => {
     try {

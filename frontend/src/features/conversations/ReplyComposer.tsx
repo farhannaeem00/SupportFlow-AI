@@ -3,17 +3,19 @@ import { useState, type FormEvent } from "react";
 import { Send, LoaderCircle } from "lucide-react";
 
 interface Props {
+  initialContent?: string;
   disabled: boolean;
   sending: boolean;
   onSend: (content: string) => Promise<void>;
 }
 
 export default function ReplyComposer({
+  initialContent = "",
   disabled,
   sending,
   onSend,
 }: Props) {
-  const [content, setContent] = useState("");
+  const [content, setContent] = useState(initialContent);
   const [error, setError] = useState("");
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {

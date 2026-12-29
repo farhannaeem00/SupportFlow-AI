@@ -21,11 +21,20 @@ api.interceptors.request.use((config) => {
     config.headers.Authorization = `Bearer ${token}`
   }
 
-  if (organizationId) {
+  if (organizationId && !config.headers.has("X-Organization-ID")) {
     config.headers['X-Organization-ID'] = organizationId
   }
 
   return config
+})
+
+api.interceptors.response.use(response => response, error => {
+  if (error.response?.status === 401 && !error.config?.url?.startsWith('/auth/') &&
+    localStorage.getItem(AUTH_TOKEN_KEY) && error.config?.headers?.Authorization === 'Bearer ' + localStorage.getItem(AUTH_TOKEN_KEY)) {
+    clearAuthStorage()
+    window.dispatchEvent(new Event('supportflow:session-expired'))
+  }
+  return Promise.reject(error)
 })
 
 export function clearAuthStorage() {
@@ -35,3 +44,15 @@ export function clearAuthStorage() {
 }
 
 export default api
+
+// List endpoints return arrays with skip/limit, not total counts.
+export async function getAllPages<T extends { id: string }>(path: string): Promise<T[]> {
+  const organization = localStorage.getItem(ORGANIZATION_ID_KEY)
+  const results = new Map<string, T>()
+  for (let skip = 0; ; skip += 100) {
+    if (organization !== localStorage.getItem(ORGANIZATION_ID_KEY)) throw new Error('Workspace changed')
+    const { data } = await api.get<T[]>(path, { params: { skip, limit: 100 } })
+    data.forEach(item => results.set(item.id, item))
+    if (data.length < 100) return [...results.values()]
+  }
+}

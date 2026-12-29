@@ -1,6 +1,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertCircle, Inbox, LoaderCircle, MessageSquare,Plus } from "lucide-react";
+import { AlertCircle, Inbox, LoaderCircle, MessageSquare, Plus, RefreshCw } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
+import { errorMessage } from "../workspace/workspaceApi";
 import { conversationApi } from "./conversationApi";
 import ConversationList from "./ConversationList";
 import ConversationDetails from "./ConversationDetails";
@@ -20,13 +23,16 @@ export default function ConversationsPage() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [params, setParams] = useSearchParams();
+  const requestedId = params.get("id");
+  const [selectedId, setSelectedId] = useState<string | null>(requestedId);
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
 
   const [loading, setLoading] = useState(true);
   const [messagesLoading, setMessagesLoading] = useState(false);
+  const [messageVersion, setMessageVersion] = useState(0);
   const [error, setError] = useState("");
 
   const [showNewConversation, setShowNewConversation] = useState(false);
@@ -64,6 +70,8 @@ export default function ConversationsPage() {
   }, []);
 
   useEffect(() => {
+    // Starting a new network request resets loading and error state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadWorkspace();
   }, [loadWorkspace]);
 
@@ -105,11 +113,13 @@ export default function ConversationsPage() {
 
   useEffect(() => {
     if (!selectedId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Clear the previous selected thread.
       setMessages([]);
       return;
     }
 
     let active = true;
+    setMessages([]);
 
     async function loadMessages() {
       setMessagesLoading(true);
@@ -118,7 +128,7 @@ export default function ConversationsPage() {
         const data = await conversationApi.getMessages(selectedId!);
         if (active) setMessages(data);
       } catch {
-        if (active) setMessages([]);
+        if (active) { setMessages([]); toast.error("Unable to load messages."); }
       } finally {
         if (active) setMessagesLoading(false);
       }
@@ -129,7 +139,7 @@ export default function ConversationsPage() {
     return () => {
       active = false;
     };
-  }, [selectedId]);
+  }, [selectedId, messageVersion]);
 
   const updateConversationInState = (updated: Conversation) => {
     setConversations((current) =>
@@ -147,7 +157,7 @@ export default function ConversationsPage() {
     try {
       const message = await conversationApi.sendMessage(selectedId, content);
       setMessages((current) => [...current, message]);
-      await loadWorkspace();
+      setConversations(current => current.map(item => item.id === selectedId ? {...item, updated_at: message.created_at} : item));
     } finally {
       setSending(false);
     }
@@ -161,7 +171,7 @@ export default function ConversationsPage() {
     try {
       const updated = await conversationApi.updateStatus(selectedId, status);
       updateConversationInState(updated);
-    } finally {
+    } catch (err) { toast.error(errorMessage(err, "Unable to update conversation.")); } finally {
       setUpdating(false);
     }
   };
@@ -174,7 +184,7 @@ export default function ConversationsPage() {
     try {
       const updated = await conversationApi.updatePriority(selectedId, priority);
       updateConversationInState(updated);
-    } finally {
+    } catch (err) { toast.error(errorMessage(err, "Unable to update conversation.")); } finally {
       setUpdating(false);
     }
   };
@@ -190,7 +200,7 @@ export default function ConversationsPage() {
         memberId || null,
       );
       updateConversationInState(updated);
-    } finally {
+    } catch (err) { toast.error(errorMessage(err, "Unable to update conversation.")); } finally {
       setUpdating(false);
     }
   };
@@ -214,28 +224,15 @@ const handleCreateConversation = async (data: {
     priority: data.priority,
   });
 
-  // Refresh the Inbox and select the newly created conversation.
-  const [conversationData, customerData, teamData] = await Promise.all([
-    conversationApi.getConversations(),
-    conversationApi.getCustomers(),
-    conversationApi.getTeamMembers(),
-  ]);
-
-  setConversations(conversationData);
-  setCustomers(customerData);
-  setTeamMembers(teamData);
-  setSelectedId(created.id);
-
-  // Send the optional initial message after successful creation.
+  // Creation already succeeded. Never retry creation if the optional first message fails.
+  setConversations(current => [created, ...current]);
   if (data.initialMessage) {
-    const message = await conversationApi.sendMessage(
-      created.id,
-      data.initialMessage,
-    );
-    setMessages([message]);
-  } else {
-    setMessages([]);
+    try { await conversationApi.sendMessage(created.id, data.initialMessage); }
+    catch (err) { toast.error(errorMessage(err, "Conversation created, but the initial message could not be sent. Retry in the thread.")); }
   }
+  setSelectedId(created.id);
+  setParams({id: created.id});
+
 };
 
   if (loading) {
@@ -275,6 +272,7 @@ const handleCreateConversation = async (data: {
     <span>{conversations.length} total</span>
   </div>
 
+  <button className="sf-button" disabled={sending || updating} onClick={() => { void loadWorkspace(); setMessageVersion(v => v + 1); }}><RefreshCw size={16}/> Refresh</button>
   <button
     className="new-conversation-button"
     onClick={() => setShowNewConversation(true)}
@@ -295,12 +293,13 @@ const handleCreateConversation = async (data: {
           statusFilter={statusFilter}
           onSearchChange={setSearch}
           onStatusFilterChange={setStatusFilter}
-          onSelect={setSelectedId}
+          onSelect={(id) => { if (!sending && !updating) {setSelectedId(id); setParams({id});} }}
         />
 
         <ConversationDetails
+          key={selectedId ?? "empty"}
           conversation={selectedWithCustomer ?? null}
-          messages={messages}
+          messages={messages.filter(message => message.conversation_id === selectedId)}
           messagesLoading={messagesLoading}
           teamMembers={teamMembers}
           sending={sending}
